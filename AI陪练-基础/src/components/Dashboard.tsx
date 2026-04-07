@@ -11,7 +11,7 @@ import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 
 interface DashboardProps {
-  onStartTraining?: () => void;
+  onStartTraining?: (scenarioId?: string) => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onStartTraining }) => {
@@ -111,21 +111,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onStartTraining }) => {
 
       {/* Expert Sets Section */}
       <section className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-bold text-brand-dark">专家实战套组</h3>
-          <button className="text-sm font-bold text-brand-gray hover:text-brand-dark transition-colors">查看全部</button>
-        </div>
+        <h3 className="text-xl font-bold text-brand-dark">专家实战套组</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
-            { title: '财富管理专家', level: 'L5', color: 'bg-blue-500/5', icon: '💎', textColor: 'text-blue-600' },
-            { title: '私行顾问进阶', level: 'L4', color: 'bg-purple-500/5', icon: '👔', textColor: 'text-purple-600' },
-            { title: '合规风控先锋', level: 'L3', color: 'bg-emerald-500/5', icon: '🛡️', textColor: 'text-emerald-600' },
-            { title: '金牌话术大师', level: 'L2', color: 'bg-orange-500/5', icon: '🎤', textColor: 'text-orange-600' },
+            { title: '财富管理专家', level: 'L5', color: 'bg-blue-500/5', icon: '💎', textColor: 'text-blue-600', scenarioId: 'finance-sales' },
+            { title: '私行顾问进阶', level: 'L4', color: 'bg-purple-500/5', icon: '👔', textColor: 'text-purple-600', scenarioId: 'vip-service' },
+            { title: '合规风控先锋', level: 'L3', color: 'bg-emerald-500/5', icon: '🛡️', textColor: 'text-emerald-600', scenarioId: 'complaint-handling' },
+            { title: '金牌话术大师', level: 'L2', color: 'bg-orange-500/5', icon: '🎤', textColor: 'text-orange-600', scenarioId: 'credit-card-sales' },
           ].map((set, i) => (
             <motion.div 
               key={i}
               whileHover={{ y: -4 }}
-              onClick={onStartTraining}
+              onClick={() => onStartTraining?.(set.scenarioId)}
               className={cn(
                 "p-6 rounded-2xl bg-white cursor-pointer transition-all hover:shadow-brand-soft group relative overflow-hidden",
               )}

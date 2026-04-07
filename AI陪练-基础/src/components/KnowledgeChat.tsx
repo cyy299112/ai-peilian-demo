@@ -47,6 +47,10 @@ const getIconByTitle = (title: string) => {
   return FileText;
 };
 
+const formatText = (text: string): string => {
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold">$1</strong>');
+};
+
 interface Message {
   role: 'user' | 'assistant';
   content: string;
@@ -597,12 +601,55 @@ export const KnowledgeChat: React.FC<KnowledgeChatProps> = ({ onBack, initialQue
                     {msg.role === 'assistant' ? <Bot size={16} /> : <User size={16} />}
                   </div>
                   <div className={cn(
-                    "p-3 rounded-xl text-[13px] leading-relaxed min-w-0 flex-1",
+                    "p-3 rounded-xl text-[13px] leading-relaxed min-w-0 flex-1 overflow-hidden",
                     msg.role === 'assistant' 
                       ? "bg-brand-light-gray/50 text-brand-dark border border-brand-border" 
                       : "bg-brand-primary text-white"
                   )}>
-                    {msg.content}
+                    {msg.role === 'assistant' ? (
+                      <div className="space-y-2">
+                        {msg.content.split('\n').map((line, idx) => {
+                          const trimmedLine = line.trim();
+                          if (!trimmedLine) return <br key={idx} />;
+                          
+                          if (trimmedLine.startsWith('### ')) {
+                            return <h4 key={idx} className="font-bold text-sm mt-3 mb-1 text-brand-primary">{trimmedLine.replace('### ', '')}</h4>;
+                          }
+                          if (trimmedLine.startsWith('## ')) {
+                            return <h3 key={idx} className="font-bold text-base mt-3 mb-2">{trimmedLine.replace('## ', '')}</h3>;
+                          }
+                          if (trimmedLine.startsWith('**') && trimmedLine.endsWith('**')) {
+                            return <strong key={idx}>{trimmedLine.slice(2, -2)}</strong>;
+                          }
+                          if (trimmedLine.startsWith('- ') || trimmedLine.startsWith('* ')) {
+                            return (
+                              <div key={idx} className="flex gap-2 ml-2">
+                                <span className="text-brand-primary shrink-0">•</span>
+                                <span dangerouslySetInnerHTML={{ __html: formatText(trimmedLine.slice(2)) }} />
+                              </div>
+                            );
+                          }
+                          if (/^\d+\./.test(trimmedLine)) {
+                            return (
+                              <div key={idx} className="flex gap-2 ml-2">
+                                <span className="text-brand-primary shrink-0 font-medium">{trimmedLine.match(/^\d+/)?.[0]}.</span>
+                                <span dangerouslySetInnerHTML={{ __html: formatText(trimmedLine.replace(/^\d+\.\s*/, '')) }} />
+                              </div>
+                            );
+                          }
+                          if (trimmedLine.startsWith('---')) {
+                            return <hr key={idx} className="my-2 border-brand-border" />;
+                          }
+                          if (trimmedLine.startsWith('> ')) {
+                            return <blockquote key={idx} className="pl-3 border-l-2 border-brand-primary bg-brand-primary/5 py-1 px-2 rounded-r italic text-xs">{formatText(trimmedLine.slice(2))}</blockquote>;
+                          }
+                          
+                          return <p key={idx} dangerouslySetInnerHTML={{ __html: formatText(trimmedLine) }} />;
+                        })}
+                      </div>
+                    ) : (
+                      msg.content
+                    )}
                   </div>
                 </motion.div>
               ))}

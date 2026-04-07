@@ -163,10 +163,7 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({ onStartChat }) => 
 
       {/* Recommended Knowledge Base */}
       <section className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-bold text-brand-dark">推荐知识库</h3>
-          <button className="text-sm font-bold text-brand-gray hover:text-brand-dark transition-colors">查看全部</button>
-        </div>
+        <h3 className="text-xl font-bold text-brand-dark">推荐知识库</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {knowledgeItems.map((item, i) => {
             const { icon: Icon, color, bg } = getKnowledgeIcon(item.title);

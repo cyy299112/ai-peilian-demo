@@ -159,10 +159,7 @@ export const GrowthPath: React.FC = () => {
 
           {/* Badges & Gamification */}
           <div className="bg-white p-6 rounded-xl border border-brand-border shadow-brand-soft">
-            <div className="flex items-center justify-between mb-6">
-              <h5 className="text-sm font-bold text-brand-dark uppercase tracking-wider">荣誉勋章</h5>
-              <span className="text-xs text-brand-primary font-medium cursor-pointer">查看全部</span>
-            </div>
+            <h5 className="text-sm font-bold text-brand-dark uppercase tracking-wider mb-6">荣誉勋章</h5>
             <div className="grid grid-cols-2 gap-4">
               {[
                 { label: '场景大师', desc: '完成10次高难模拟', icon: Trophy, active: true },

@@ -1,11 +1,12 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { Dashboard } from './components/Dashboard';
-import { TrainingEngine } from './components/TrainingEngine';
+import { TrainingEngine, TrainingEngineHandle } from './components/TrainingEngine';
 import { Profile } from './components/Profile';
 import { KnowledgeBase, KnowledgeItem } from './components/KnowledgeBase';
 import { KnowledgeChat } from './components/KnowledgeChat';
+import { HistoryDetail } from './components/HistoryDetail';
 import { cn } from './lib/utils';
 import {
   Banknote,
@@ -16,7 +17,8 @@ import {
   LifeBuoy,
   FileText,
   TrendingUp,
-  Zap
+  Zap,
+  CheckCircle2
 } from 'lucide-react';
 import { scenarios, getScenarioById, ScenarioConfig } from './data/scenarios';
 
@@ -42,6 +44,7 @@ export default function App() {
   const [selectedKnowledgeItem, setSelectedKnowledgeItem] = useState<KnowledgeItem | undefined>(undefined);
   const [engineCategory, setEngineCategory] = useState('all');
   const [currentScenario, setCurrentScenario] = useState<ScenarioConfig | null>(null);
+  const trainingEngineRef = useRef<TrainingEngineHandle>(null);
 
   const filteredScenarios = useMemo(() => {
     if (engineCategory === 'all') return scenarios;
@@ -71,13 +74,25 @@ export default function App() {
     setIsTraining(true);
   };
 
-  const handleStartNewTraining = () => {
-    const firstScenario = scenarios[0];
-    if (firstScenario) {
-      setActiveTab('engine');
-      setCurrentScenario(firstScenario);
-      setIsTraining(true);
-      setEngineCategory(firstScenario.category);
+  const handleStartNewTraining = (scenarioId?: string) => {
+    if (scenarioId) {
+      // 根据ID查找对应场景
+      const scenario = scenarios.find(s => s.id === scenarioId);
+      if (scenario) {
+        setActiveTab('engine');
+        setCurrentScenario(scenario);
+        setIsTraining(true);
+        setEngineCategory(scenario.category);
+      }
+    } else {
+      // 默认使用第一个场景
+      const firstScenario = scenarios[0];
+      if (firstScenario) {
+        setActiveTab('engine');
+        setCurrentScenario(firstScenario);
+        setIsTraining(true);
+        setEngineCategory(firstScenario.category);
+      }
     }
   };
 
@@ -100,6 +115,15 @@ export default function App() {
             <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse"></div>
             <span className="text-[9px] font-bold uppercase tracking-wider">训练进行中</span>
           </div>
+        ),
+        actions: (
+          <button
+            onClick={() => trainingEngineRef.current?.completeTraining()}
+            className="px-3 py-1.5 bg-green-500 text-white text-xs font-medium rounded-lg hover:bg-green-600 transition-all flex items-center gap-1.5 shadow-sm"
+          >
+            <CheckCircle2 size={14} />
+            完成训练
+          </button>
         )
       };
     }
@@ -132,13 +156,64 @@ export default function App() {
 
   const renderContent = () => {
     if (isTraining && currentScenario) {
-      return <TrainingEngine scenario={currentScenario} onBack={handleBackFromTraining} />;
+      return <TrainingEngine ref={trainingEngineRef} scenario={currentScenario} onBack={handleBackFromTraining} />;
     }
 
     if (isHistory) {
-      // 历史记录页面，使用默认场景或第一个场景
-      const defaultScenario = scenarios[0];
-      return <TrainingEngine scenario={defaultScenario} onBack={handleBackFromTraining} />;
+      // 历史记录页面，展示对话记录和培训报告
+      // 模拟历史数据
+      const mockMessages = [
+        { role: 'assistant' as const, content: '您好，我是您的专属理财顾问。看到您最近在关注理财产品，想和您分享一些适合您需求的方案。', feedback: '开场白专业，建立了良好的第一印象' },
+        { role: 'user' as const, content: '你好，我想了解一下你们银行的理财产品。', feedback: '' },
+        { role: 'assistant' as const, content: '当然可以！根据您的风险承受能力，我为您推荐我们最新推出的稳健型理财产品。', feedback: '主动了解客户需求，推荐合适的产品' },
+        { role: 'user' as const, content: '这个收益怎么样？风险大吗？', feedback: '' },
+        { role: 'assistant' as const, content: '这款产品预期年化收益4.5%，风险等级R2，属于稳健型。主要投资于国债和优质企业债，历史业绩稳定。', feedback: '清晰说明收益和风险，提供具体数据' },
+        { role: 'user' as const, content: '听起来不错，那我需要准备什么材料？', feedback: '' },
+        { role: 'assistant' as const, content: '办理很简单，只需要身份证和银行卡，大概10分钟就能完成。您看明天上午方便来网点吗？', feedback: '推进成交，提出具体时间建议' },
+      ];
+      
+      const mockReportData = {
+        overallScore: 88,
+        dimensionScores: [
+          { name: '专业度', score: 92, weight: 25 },
+          { name: '沟通力', score: 85, weight: 25 },
+          { name: '同理心', score: 88, weight: 20 },
+          { name: '逻辑性', score: 90, weight: 20 },
+          { name: '应变力', score: 82, weight: 10 },
+        ],
+        strengths: [
+          '开场白专业，建立了良好的第一印象',
+          '能够清晰说明产品收益和风险',
+          '主动推进成交，提出具体时间建议',
+          '对客户问题回应及时，态度友好'
+        ],
+        weaknesses: [
+          '在客户需求挖掘方面可以更深入',
+          '对于客户担忧的回应可以更具体',
+          '产品介绍时可以更多结合客户实际情况'
+        ],
+        suggestions: [
+          '建议在开场时多了解客户的具体理财目标和资金情况',
+          '可以准备更多客户案例，增强说服力',
+          '针对客户的风险担忧，可以提供历史业绩数据',
+          '建议练习更多异议处理话术',
+          '可以尝试使用SPIN销售法深入了解客户需求'
+        ],
+        completedStages: ['破冰', '需求挖掘', '产品介绍', '成交推进'],
+        totalStages: 4,
+        conversationCount: 7
+      };
+      
+      return (
+        <HistoryDetail
+          title={historyTitle}
+          date="2024-03-20 14:30"
+          duration="15分钟"
+          messages={mockMessages}
+          reportData={mockReportData}
+          onBack={handleBackFromTraining}
+        />
+      );
     }
 
     if (isKnowledgeChatting) {
@@ -164,7 +239,7 @@ export default function App() {
                 <h2 className="text-3xl font-bold tracking-tight text-brand-dark">陪练场景</h2>
                 <p className="text-brand-gray mt-2">选择适合您的训练场景，提升专业能力</p>
               </div>
-              <div className="flex bg-brand-light-gray p-1 rounded-xl border border-brand-border">
+              <div className="flex p-1 rounded-xl border border-brand-border">
                 {[
                   { id: 'all', label: '全部' },
                   { id: 'finance', label: '理财' },
@@ -180,7 +255,7 @@ export default function App() {
                       "px-4 py-1.5 rounded-lg text-xs font-bold transition-all",
                       engineCategory === cat.id 
                         ? "bg-white text-brand-primary shadow-sm" 
-                        : "text-brand-gray hover:text-brand-dark"
+                        : "text-brand-gray hover:text-brand-dark bg-transparent"
                     )}
                   >
                     {cat.label}
