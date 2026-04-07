@@ -1,0 +1,5 @@
+{
+  "name": "EDUClaw AI",
+  "description": "Professional AI coaching and practice platform for enterprise training.",
+  "requestFramePermissions": ["microphone"]
+}
