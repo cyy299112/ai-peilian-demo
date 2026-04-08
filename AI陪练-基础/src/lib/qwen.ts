@@ -1,26 +1,26 @@
 const apiKey = import.meta.env.VITE_QWEN_API_KEY;
 const baseUrl = import.meta.env.VITE_QWEN_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 
-// 如果没有配置 API Key，使用模拟模式
-export const isQwenMockMode = !apiKey;
+let apiFailureCount = 0;
+const MAX_API_FAILURES = 2;
 
-// 通义千问 API 调用函数（使用 OpenAI 兼容模式）
-// 可用模型：qwen-turbo, qwen-plus, qwen-max
-// qwen-turbo: 速度快，适合大多数场景
-// qwen-plus: 质量更高，但可能需要权限
-// qwen-max: 最高质量，需要权限
+export const isQwenMockMode = () => !apiKey || apiFailureCount >= MAX_API_FAILURES;
+
+export const resetQwenMockMode = () => {
+  apiFailureCount = 0;
+};
+
 export const callQwenAPI = async (
   prompt: string,
-  model: string = 'qwen-turbo'
+  model: string = 'qwen-plus'
 ): Promise<string> => {
-  if (isQwenMockMode) {
-    console.warn('通义千问 API Key 未配置，使用模拟模式');
-    throw new Error('通义千问 API Key 未配置');
+  if (isQwenMockMode()) {
+    console.warn('通义千问 API 已降级为模拟模式（Key未配置或连续失败）');
+    throw new Error('通义千问 API 已降级为模拟模式');
   }
 
   console.log('调用通义千问 API，模型:', model);
   console.log('API 地址:', `${baseUrl}/chat/completions`);
-  console.log('API Key 前10位:', apiKey?.substring(0, 10) + '...');
 
   try {
     const requestBody = {
@@ -33,13 +33,11 @@ export const callQwenAPI = async (
         {
           role: 'user',
           content: prompt,
-        },
+        }
       ],
       temperature: 0.7,
       max_tokens: 2000,
     };
-
-    console.log('请求体:', JSON.stringify(requestBody, null, 2));
 
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
@@ -50,37 +48,45 @@ export const callQwenAPI = async (
       body: JSON.stringify(requestBody),
     });
 
-    console.log('通义千问 API 响应状态:', response.status);
-
     if (!response.ok) {
       let errorMessage = `HTTP ${response.status}`;
       try {
         const errorText = await response.text();
-        console.error('通义千问 API 错误响应文本:', errorText);
         try {
           const errorData = JSON.parse(errorText);
-          console.error('通义千问 API 错误数据:', errorData);
           errorMessage = errorData.message || errorData.error?.message || errorMessage;
         } catch (e) {
-          console.error('无法解析错误响应为 JSON');
           errorMessage = errorText || errorMessage;
         }
-      } catch (e) {
-        console.error('无法读取错误响应');
+      } catch (e) {}
+      
+      if (response.status === 403 || response.status === 401) {
+        apiFailureCount++;
+        console.error(`通义千问 API 权限错误 (${apiFailureCount}/${MAX_API_FAILURES})，将自动降级为模拟模式`);
+        if (apiFailureCount >= MAX_API_FAILURES) {
+          console.warn('通义千问 API 连续失败，已自动切换为智能模拟模式');
+        }
       }
+      
       throw new Error(`通义千问 API 调用失败: ${errorMessage}`);
     }
 
     const data = await response.json();
-    console.log('通义千问 API 响应数据:', data);
-    
     const content = data.choices?.[0]?.message?.content;
+    
     if (!content) {
       throw new Error('通义千问 API 返回内容为空');
     }
-    
+
+    apiFailureCount = 0;
     return content;
   } catch (error) {
+    if (!(error instanceof Error && error.message.includes('降级'))) {
+      apiFailureCount++;
+      if (apiFailureCount >= MAX_API_FAILURES) {
+        console.warn('通义千问 API 连续失败，已自动切换为智能模拟模式');
+      }
+    }
     console.error('通义千问 API 错误:', error);
     throw error;
   }

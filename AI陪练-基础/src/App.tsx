@@ -119,7 +119,7 @@ export default function App() {
         actions: (
           <button
             onClick={() => trainingEngineRef.current?.completeTraining()}
-            className="px-3 py-1.5 bg-green-500 text-white text-xs font-medium rounded-lg hover:bg-green-600 transition-all flex items-center gap-1.5 shadow-sm"
+            className="px-3 py-1.5 bg-green-500 text-white text-xs font-medium rounded-lg hover:bg-green-600 transition-all flex items-center gap-1.5"
           >
             <CheckCircle2 size={14} />
             完成训练
@@ -222,11 +222,13 @@ export default function App() {
 
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard onStartTraining={() => {
-          // 默认选择第一个场景
-          setCurrentScenario(scenarios[0]);
-          setIsTraining(true);
-        }} />;
+        return <Dashboard 
+          onStartTraining={() => {
+            setCurrentScenario(scenarios[0]);
+            setIsTraining(true);
+          }}
+          onStartKnowledgeChat={handleStartKnowledgeChat}
+        />;
       case 'knowledge':
         return <KnowledgeBase onStartChat={handleStartKnowledgeChat} />;
       case 'profile':

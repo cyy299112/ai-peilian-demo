@@ -22,7 +22,8 @@ import {
   TrendingUp as TrendingUpIcon,
   TrendingDown,
   X,
-  ChevronRight
+  ChevronRight,
+  RefreshCw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ai, SYSTEM_PROMPT, isMockMode } from '@/lib/gemini';
@@ -122,14 +123,14 @@ const generateSmartMockResponse = (
 // 获取首选模型
 const getPreferredModel = (): 'gemini' | 'qwen' | 'mock' => {
   const preferred = import.meta.env.VITE_PREFERRED_MODEL;
-  if (preferred === 'qwen' && !isQwenMockMode) {
+  if (preferred === 'qwen' && !isQwenMockMode()) {
     return 'qwen';
   }
   if (preferred === 'gemini' && !isMockMode) {
     return 'gemini';
   }
   // 自动选择可用的模型
-  if (!isQwenMockMode) return 'qwen';
+  if (!isQwenMockMode()) return 'qwen';
   if (!isMockMode) return 'gemini';
   return 'mock';
 };
@@ -150,66 +151,40 @@ const generateAIRecommendations = async (
   }
 
   try {
-    // 构建完整的对话历史（排除开场白）
     const actualDialogue = conversationHistory
-      .slice(1) // 跳过开场白
-      .map((m, idx) => {
+      .slice(1)
+      .map((m) => {
         const speaker = m.role === 'user' ? '银行员工（我）' : `客户（${scenario.training.customerProfile.name}）`;
         return `${speaker}：${m.content}`;
       })
       .join('\n\n');
 
-    // 判断是否为投诉场景，添加特定指导
-    const isComplaintScene = scenario.title.includes('投诉') || scenario.title.includes('客服');
-    const complaintGuidance = isComplaintScene ? `
-## 投诉处理专项指导
-这是投诉处理场景，客户情绪激动。回复必须：
-1. **先处理情绪，再处理问题**：先安抚情绪，表达理解和歉意
-2. **承认问题，不推诿**：承认银行服务存在问题，不找借口
-3. **给出具体解决方案**：明确告知如何处理、何时解决
-4. **建立信任**：通过具体行动承诺重建客户信任
-` : '';
+    const prompt = `你是一位资深银行业务培训教练。请根据客户刚刚说的话，给出1条最精准的回复建议。
 
-    // 分析客户最新回复的核心关切点，给出1个最佳回复话术
-    const prompt = `你是资深银行业务培训专家。请根据完整对话上下文，给出最恰当的回复话术。
+## 客户基本信息
+- 姓名：${scenario.training.customerProfile.name}，${scenario.training.customerProfile.age}岁，${scenario.training.customerProfile.occupation}
+- 性格：${scenario.training.customerProfile.personality}
+- 痛点：${scenario.training.customerProfile.painPoints.join('、')}
+- 目标：${scenario.training.customerProfile.goals.join('、')}
 
-## 场景信息
-场景类型：${scenario.title}
-场景背景：${scenario.training.scenarioBackground}
+## 场景
+${scenario.title} - ${scenario.training.scenarioBackground}
+当前阶段：${currentStage.name}（目标：${currentStage.successCriteria}）
 
-## 客户画像
-- 姓名：${scenario.training.customerProfile.name}
-- 年龄：${scenario.training.customerProfile.age}
-- 职业：${scenario.training.customerProfile.occupation}
-- 性格特点：${scenario.training.customerProfile.personality}
-- 核心痛点：${scenario.training.customerProfile.painPoints.join('、')}
-- 核心目标：${scenario.training.customerProfile.goals.join('、')}
+## 对话上下文
+${actualDialogue || '（对话刚开始，客户刚说完开场白）'}
 
-## 当前训练阶段
-阶段名称：${currentStage.name}
-阶段目标：${currentStage.description}
-成功标准：${currentStage.successCriteria}
-${complaintGuidance}
-
-## 完整对话历史（按时间顺序）
-${actualDialogue || '（对话刚开始）'}
-
-## 客户最新回复（必须针对此回复做出回应）
+## ⚠️ 客户刚才说的原话（必须针对这句话回复）
 "${customerResponse}"
 
-## 回复话术要求
-1. **直接回应**：必须针对客户最新回复中的具体问题和情绪做出回应
-2. **结合上下文**：要理解整个对话的来龙去脉，不要孤立看待最新回复
-3. **符合场景**：使用${scenario.title}场景的专业话术和技巧
-4. **个性化**：符合${scenario.training.customerProfile.name}的年龄、职业、性格特点
-5. **推进目标**：推动对话向"${currentStage.successCriteria}"的方向发展
-6. **格式要求**：
-   - 使用第一人称"我"
-   - 称呼客户为"${scenario.training.customerProfile.name}"
-   - 长度50-100字
-   - 自然流畅，像真人说话
+## 要求
+你的回复必须：
+1. **直接回应**客户上面这句话中的具体内容/问题/情绪
+2. 用第一人称"我"，称呼客户为"${scenario.training.customerProfile.name}"
+3. 50-100字，自然像真人说话
+4. 推进到下一阶段
 
-请直接输出1条完整的话术，不要加序号、引号或任何格式标记：`;
+只输出1条话术：`;
 
     let text = '';
     
@@ -220,7 +195,7 @@ ${actualDialogue || '（对话刚开始）'}
       });
       text = result.text?.trim() || '';
     } else if (model === 'qwen') {
-      text = await callQwenAPI(prompt, 'qwen-turbo');
+      text = await callQwenAPI(prompt);
     }
 
     // 清理响应文本，提取有效内容
@@ -301,7 +276,7 @@ ${historyText}
       });
       text = result.text?.trim() || '';
     } else if (model === 'qwen') {
-      text = await callQwenAPI(prompt, 'qwen-turbo');
+      text = await callQwenAPI(prompt);
     }
 
     const jsonMatch = text.match(/\[[\s\S]*\]/);
@@ -940,34 +915,11 @@ export const TrainingEngine = forwardRef<TrainingEngineHandle, TrainingEnginePro
     return training.stages[training.stages.length - 1];
   }, [currentStage, training.stages]);
 
-  // 动态生成推荐回复
-  const updateRecommendations = useCallback(async () => {
-    if (isGeneratingRecommendations) return;
-    
-    setIsGeneratingRecommendations(true);
-    try {
-      const stage = getCurrentStage();
-      const recommendations = await generateDynamicRecommendations(
-        scenario,
-        stage,
-        messages,
-        ai
-      );
-      setRecommendedAnswers(recommendations);
-    } catch (error) {
-      console.error('更新推荐回复失败:', error);
-      // 使用默认推荐
-      const stage = getCurrentStage();
-      setRecommendedAnswers(getDefaultRecommendations(scenario, stage));
-    } finally {
-      setIsGeneratingRecommendations(false);
-    }
-  }, [scenario, messages, getCurrentStage, isGeneratingRecommendations]);
-
-  // 当阶段变化或对话更新时，重新生成推荐回复
   useEffect(() => {
-    updateRecommendations();
-  }, [currentStage, messages.length, updateRecommendations]);
+    const stage = training.stages[0];
+    const defaults = getDefaultRecommendations(scenario, stage);
+    setRecommendedAnswers(defaults.length > 0 ? [defaults[0]] : ['您好，请问有什么可以帮您的吗？']);
+  }, []);
 
   // 使用场景配置的能力维度计算综合得分
   const calculateOverallScore = () => {
@@ -1185,7 +1137,7 @@ ${userMessage}
           });
           responseText = result.text || '';
         } else if (model === 'qwen') {
-          responseText = await callQwenAPI(enhancedPrompt, 'qwen-turbo');
+          responseText = await callQwenAPI(enhancedPrompt);
         }
 
         const [content, feedbackPart] = responseText.split('[FEEDBACK]');
@@ -1624,7 +1576,7 @@ ${userMessage}
                   {/* 刷新推荐按钮 */}
                   <button
                     onClick={async () => {
-                      if (messages.length < 2) return;
+                      if (isGeneratingRecommendations || messages.length < 1) return;
                       setIsGeneratingRecommendations(true);
                       try {
                         const lastMessage = messages[messages.length - 1];
@@ -1642,20 +1594,15 @@ ${userMessage}
                         setIsGeneratingRecommendations(false);
                       }
                     }}
-                    disabled={isGeneratingRecommendations || messages.length < 2}
-                    className="flex items-center gap-1 px-2 py-1 text-[10px] text-brand-primary hover:bg-brand-primary/10 rounded-lg transition-all disabled:opacity-50"
+                    disabled={isGeneratingRecommendations}
+                    className="flex items-center justify-center gap-1 px-2 py-1 text-[10px] text-brand-primary hover:bg-brand-primary/10 rounded-lg transition-all disabled:opacity-50 whitespace-nowrap"
                   >
                     {isGeneratingRecommendations ? (
-                      <>
-                        <Loader2 size={12} className="animate-spin" />
-                        生成中...
-                      </>
+                      <Loader2 size={12} className="animate-spin" />
                     ) : (
-                      <>
-                        <Sparkles size={12} />
-                        换一批
-                      </>
+                      <RefreshCw size={12} />
                     )}
+                    <span>换一批</span>
                   </button>
                 </div>
                 <div className="space-y-2">
@@ -1666,13 +1613,13 @@ ${userMessage}
                       className="w-full px-4 py-3 min-h-[52px] bg-gradient-to-r from-brand-primary/10 to-brand-accent/10 hover:from-brand-primary/20 hover:to-brand-accent/20 border border-brand-primary/30 hover:border-brand-primary/50 rounded-xl text-sm font-medium transition-all text-brand-dark flex items-center gap-3 group text-left"
                       title={recommendedAnswers[0]}
                     >
-                      <Sparkles size={16} className="text-brand-primary group-hover:text-brand-accent transition-colors shrink-0" />
+                      <Lightbulb size={16} className="text-brand-primary group-hover:text-brand-accent transition-colors shrink-0" />
                       <span className="flex-1">{recommendedAnswers[0]}</span>
                       <ChevronRight size={14} className="text-brand-gray group-hover:text-brand-primary transition-colors shrink-0" />
                     </button>
                   ) : (
                     <div className="w-full px-4 py-3 min-h-[52px] bg-brand-light-gray/30 rounded-xl text-sm text-brand-gray flex items-center gap-3">
-                      <Sparkles size={16} className="text-brand-gray/40 shrink-0" />
+                      <Lightbulb size={16} className="text-brand-gray/40 shrink-0" />
                       <span className="flex-1">发送消息后生成推荐回复</span>
                     </div>
                   )}
